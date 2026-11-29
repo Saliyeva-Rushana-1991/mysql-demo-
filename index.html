@@ -16,13 +16,34 @@
   <h1>Ismingizni qoldiring</h1>
   <input id="name" placeholder="Ism" maxlength="100">
   <button onclick="add()">Saqlash</button>
+  <p id="err" style="color:#b00020;white-space:pre-wrap"></p>
   <ul id="list"></ul>
 
 <script>
 const API = "/.netlify/functions/api";
 
+function showError(data) {
+  document.getElementById("err").textContent = data
+    ? "Xato: " + (data.error || "noma'lum") + (data.code ? " (" + data.code + ")" : "")
+    : "";
+}
+
+async function call(opts) {
+  try {
+    const res = await fetch(API, opts);
+    const data = await res.json().catch(() => ({ error: "HTTP " + res.status }));
+    if (!res.ok || !Array.isArray(data)) { showError(data); return null; }
+    showError(null);
+    return data;
+  } catch (e) {
+    showError({ error: e.message });
+    return null;
+  }
+}
+
 async function load() {
-  const rows = await (await fetch(API)).json();
+  const rows = await call();
+  if (!rows) return;
   const ul = document.getElementById("list");
   ul.innerHTML = "";
   rows.forEach(r => {
@@ -39,7 +60,8 @@ async function add() {
   const input = document.getElementById("name");
   const name = input.value.trim();
   if (!name) return;
-  await fetch(API, { method: "POST", body: JSON.stringify({ name }) });
+  const rows = await call({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+  if (!rows) return;
   input.value = "";
   load();
 }
